@@ -137,6 +137,9 @@ function Set-DarkMenu($m) {
 # Right-click a suggestion
 $itemMenu = New-Object Windows.Forms.ContextMenuStrip
 [void]$itemMenu.Items.Add('Give this app an alias', $null, { Start-AliasForSelection })
+$miLocation = $itemMenu.Items.Add('Open file location', $null, { $app = Get-SelectedEntry; Reset-Bar; Open-EntryLocation $app })
+# Shown only for entries with a real file behind them (not Settings pages, Control Panel, actions, Store apps)
+$itemMenu.Add_Opening({ $app = Get-SelectedEntry; $miLocation.Visible = [bool]$(if ($app) { Get-EntryLocation $app }) })
 Set-DarkMenu $itemMenu
 $list.ContextMenuStrip = $itemMenu
 

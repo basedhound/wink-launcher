@@ -55,6 +55,17 @@ function Get-SteamIcon([string]$steam, [string]$id) {
     Join-Path $steam 'steam.exe'
 }
 
+# A Steam game's install folder (steamapps\common\<installdir> of the library that has it)
+function Get-SteamGameFolder([string]$id) {
+    foreach ($dir in Get-SteamLibraries) {
+        $acf = Join-Path $dir "appmanifest_$id.acf"
+        if (-not [IO.File]::Exists($acf)) { continue }
+        $sub = [regex]::Match([IO.File]::ReadAllText($acf, [Text.Encoding]::UTF8), '"installdir"\s+"([^"]+)"').Groups[1].Value
+        $folder = Join-Path $dir "common\$sub"
+        if ($sub -and [IO.Directory]::Exists($folder)) { return $folder }
+    }
+}
+
 # Changes when a Steam game is installed or uninstalled (cheap: used to decide whether to reload)
 function Get-SteamStamp { (Get-SteamInstalled).Keys -join ',' }
 

@@ -296,6 +296,54 @@ function Start-Entry($app) {
     else { Start-Process explorer.exe "shell:AppsFolder\$($app.Id)" }                              # Start menu app
 }
 
+# ---- File location (right-click > Open file location) ----
+
+# The real file a .lnk points to, if it exists (an MSI shortcut's "target" is only its icon, in Windows\Installer)
+# (Shell.Application, not WScript.Shell: WScript can't read a shortcut whose own path has non-ANSI characters)
+function Get-LnkTarget([string]$lnk) {
+    $item = (New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($lnk)).ParseName([IO.Path]::GetFileName($lnk))
+    $t = if ($item -and $item.IsLink) { $item.GetLink.Path }
+    if ($t -and $t -notmatch '\\Installer\\\{' -and (Test-Path -LiteralPath $t)) { $t }
+}
+
+# A Start menu app's real program file: from its ID ("{known folder GUID}\folder\app.exe"), else the target
+# of the Start menu shortcut of the same name. Store apps have none.
+function Get-AppLocation($app) {
+    if ($app.Id -match '^(\{[0-9A-Fa-f-]{36}\})\\(.+)$') {
+        $root = [LauncherNative]::KnownFolder([Guid]$Matches[1])
+        if ($root) { $p = Join-Path $root $Matches[2]; if (Test-Path -LiteralPath $p) { return $p } }
+    }
+    foreach ($dir in [Environment]::GetFolderPath('CommonPrograms'), [Environment]::GetFolderPath('Programs')) {
+        $lnk = Get-ChildItem -LiteralPath $dir -Filter "$($app.Name).lnk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($lnk) { return Get-LnkTarget $lnk.FullName }
+    }
+}
+
+# A file of the shortcuts folder: a .lnk opens where its target is; a .url has no file behind it
+function Get-ShortcutLocation([string]$file) {
+    if ($file -match '\.lnk$') { return Get-LnkTarget $file }
+    if ($file -notmatch '\.url$') { $file }
+}
+
+# The file or folder an entry lives in, or nothing (Settings pages, Control Panel, actions, Store apps)
+function Get-EntryLocation($app) {
+    switch ($app.Kind) {
+        'App'      { return Get-AppLocation $app }
+        'Steam'    { return Get-SteamGameFolder ($app.Id -replace '^steam:') }
+        'GOG'      { return $app.Target }
+        'Shortcut' { return Get-ShortcutLocation $app.Target }
+        'Command'  { $p = [Environment]::ExpandEnvironmentVariables($app.Target); if (Test-Path -LiteralPath $p) { return $p } }
+    }
+}
+
+# Opens Explorer on the entry: its folder with the file selected, or the folder itself
+function Open-EntryLocation($app) {
+    $p = Get-EntryLocation $app
+    if (-not $p) { return }
+    if (Test-Path -LiteralPath $p -PathType Container) { Start-Process explorer.exe "`"$p`"" }
+    else { Start-Process explorer.exe "/select,`"$p`"" }
+}
+
 # Typed text that matches nothing is launched only if it can be: a URL, an existing file or folder, or a command.
 # Anything else (a typo) does nothing, rather than an error message.
 function Test-Launchable([string]$text) {

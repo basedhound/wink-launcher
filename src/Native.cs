@@ -160,6 +160,13 @@ public class LauncherNative : NativeWindow {
         return (f == IntPtr.Zero || pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) ? IntPtr.Zero : f;
     }
     public static bool Alive(IntPtr h) { return h != IntPtr.Zero && IsWindow(h); }
+    // A known folder's path from its GUID (Start menu app IDs look like "{GUID}\folder\app.exe")
+    [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
+    public static string KnownFolder(Guid id) {
+        IntPtr p;
+        if (SHGetKnownFolderPath(id, 0, IntPtr.Zero, out p) != 0) return null;
+        try { return Marshal.PtrToStringUni(p); } finally { Marshal.FreeCoTaskMem(p); }
+    }
     public static void Hide(IntPtr h) { ShowWindow(h, 0); }
     public static void ShowNoActivate(IntPtr h) { ShowWindow(h, 4); }
     public static void Enable(IntPtr h) { EnableWindow(h, true); }
