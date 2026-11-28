@@ -3,6 +3,15 @@
 
 # Kind of entry -> search prefix
 $gameGroups = @{ 'Steam' = 'steam'; 'GOG' = 'gog' }
+# Short prefixes: "s dark" searches like "steam dark"
+$gameShortPrefixes = @{ 's' = 'steam' }
+
+function Expand-GamePrefix([string]$text) {
+    if ($text -match '^\s*(\S+)\s(.*)$' -and $gameShortPrefixes.ContainsKey($Matches[1].ToLower())) {
+        return "$($gameShortPrefixes[$Matches[1].ToLower()]) $($Matches[2])"
+    }
+    $text
+}
 
 # ---- Steam ----
 
@@ -64,6 +73,24 @@ function Get-SteamGameFolder([string]$id) {
         $folder = Join-Path $dir "common\$sub"
         if ($sub -and [IO.Directory]::Exists($folder)) { return $folder }
     }
+}
+
+# A game's main program in its install folder. Steam doesn't record it, so among the .exe files that aren't
+# installers, redistributables, anti-cheats, tools or crash reporters, the best is: named like the game
+# (or its folder), then right in the install folder, then the biggest
+function Find-GameExe([string]$folder, [string]$name) {
+    $skip = '\\(_?CommonRedist|Redist\w*|DirectX|DXMin|PhysX|vcredist|EasyAntiCheat|BattlEye|EpicOnlineServices|__Installer|Support|tools)\\|' +
+            '\\[^\\]*(unins|install|crash|redist|setup|vc_|prereq|dotnet|oalinst|helper|reporter|dump|launcher|patch|config|settings|memoria)[^\\]*$'
+    $names = @(ConvertTo-Key $name; ConvertTo-Key (Split-Path $folder -Leaf)) | ForEach-Object { $_ -replace '[^a-z0-9]', '' }
+    $all = @([IO.Directory]::EnumerateFiles($folder, '*.exe', 'AllDirectories'))
+    $exes = @($all | Where-Object { $_ -notmatch $skip })
+    if (-not $exes.Count) { $exes = $all }
+    $exes |
+        Sort-Object @{ e = { $n = (ConvertTo-Key ([IO.Path]::GetFileNameWithoutExtension($_))) -replace '[^a-z0-9]', ''
+                              $n.Length -ge 4 -and @($names | Where-Object { $_.Contains($n.Substring(0, 4)) }).Count -gt 0 }; Descending = $true },
+                    @{ e = { [IO.Path]::GetDirectoryName($_) -eq $folder }; Descending = $true },
+                    @{ e = { (New-Object IO.FileInfo $_).Length }; Descending = $true } |
+        Select-Object -First 1
 }
 
 # Changes when a Steam game is installed or uninstalled (cheap: used to decide whether to reload)

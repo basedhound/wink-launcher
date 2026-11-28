@@ -1,9 +1,9 @@
 # The suggestion list under (or above) the bar: the window, the rows, the thin scrollbar
 
-# Normal searches show 10 results at most; game lists ("steam ", "gog ") keep up to 100 and scroll
+# Normal searches show 10 results at most; game lists ("steam ", "s ", "gog ") keep up to 100 and scroll
 $visibleRows = 10
 $maxGames    = 100
-$gamePrefix  = '^\s*(' + (($gameGroups.Values | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\s'
+$gamePrefix  = '^\s*(' + ((@($gameGroups.Values) + @($gameShortPrefixes.Keys) | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\s'
 $popW        = px 360
 $arrow       = [string][char]0x2192
 $script:results = @()

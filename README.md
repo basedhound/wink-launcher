@@ -18,7 +18,7 @@ it runs on the PowerShell 5.1 that ships with Windows.
 - **Learns what you use**: frequently launched apps move to the top.
 - **Aliases**: type `ch=chrome` then Enter, and `ch` now launches Google Chrome. An alias can point to anything
   the bar finds (app, shortcut, Settings page, game) or to a folder, URL or command.
-  Right-click a suggestion > *Give this app an alias*, or type `:alias` to open the alias manager: add, edit with a
+  Right-click a suggestion > *Add alias*, or type `:alias` to open the alias manager: add, edit with a
   double-click, delete with the cross. Changes are saved instantly, and the bar stays usable while the window is open,
   so a new alias can be tried right away.
 
@@ -34,7 +34,7 @@ it runs on the PowerShell 5.1 that ships with Windows.
   alone never turns the PC off (Tab or click *Yes* to confirm). The Recycle Bin asks with **Yes** as the default
   (`empty`, Enter, Enter), even if Windows' own confirmation is turned off.
 - **Games, on demand**: installed Steam and GOG games stay out of the normal results (no Dark Souls every time you type `d`).
-  Type `steam ` first: `steam dark` (or just `steam ds`) suggests Dark Souls, and `steam ` alone lists every installed game.
+  Type `steam ` (or just `s `) first: `s dark` (or `s ds`) suggests Dark Souls, and `s ` alone lists every installed game.
   Same with `gog `. Give a game an alias to launch it directly.
 - **Always up to date**: a newly installed program is searchable a few seconds after its installer finishes
   (Windows tells the bar when the Start menu changes; same for Steam and GOG games when one is installed or uninstalled; Microsoft Store apps are picked up within 30 minutes).
@@ -82,14 +82,14 @@ If you quit the bar from its menu, it stays closed until the next reboot, or unt
 | Scroll a long list (games) | mouse wheel, **Up / Down**, or drag the thin scrollbar |
 | Launch | **Enter** or click a suggestion |
 | Clear | **Ctrl+Space** (stay in the bar) or **Esc** (clear and go back to the previous window); Ctrl+Backspace deletes the last word |
-| Search your games | `steam ` or `gog ` then the name (`steam dark souls`) |
+| Search your games | `steam ` (or `s `) or `gog ` then the name (`s dark souls`) |
 | Shut down / restart / sign out / sleep | `shut`, `restart`, `sign` or `sleep`, Enter, then *Yes* (No is the default) |
 | Lock the PC | `lock`, then Enter |
 | Empty the Recycle Bin | `empty`, then Enter twice (asks first) |
 | Manage aliases | `:alias`, or right-click the bar > *Aliases* |
-| Create an alias | `alias=app name`, then Enter, or right-click a suggestion > *Give this app an alias* |
+| Create an alias | `alias=app name`, then Enter, or right-click a suggestion > *Add alias* |
 | Edit / delete an alias | in the alias manager: double-click (or **F2**) to edit, the cross (or **Delete**) to delete |
-| Open where an app really is | right-click a suggestion > *Open file location* (the program itself, not its shortcut; folder shortcuts open the folder, games their install folder) |
+| Open where an app really is | right-click a suggestion > *Open location* (the program itself, not its shortcut; folder shortcuts open the folder, games their main program) |
 | Open the shortcuts folder | right-click the bar > *Shortcuts* |
 | Move the bar left / right | right-click the bar > *Move to left* / *Move to right* |
 | Quit the bar | right-click the bar > *Quit* |

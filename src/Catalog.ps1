@@ -262,6 +262,7 @@ function Update-AppsIfStale {
 
 # Callers must wrap the result in @(...): with a single match PowerShell 5.1 returns the object alone, with no .Count
 function Find-Apps([string]$text, [int]$max = 15) {
+    $text = Expand-GamePrefix $text
     $idx = [LauncherSearch]::Find($script:keys, $script:aliasArr, $script:hits, $script:bonus, $script:groups, $text, $max)
     @(foreach ($i in $idx) { $script:apps[$i] })
 }
@@ -296,7 +297,7 @@ function Start-Entry($app) {
     else { Start-Process explorer.exe "shell:AppsFolder\$($app.Id)" }                              # Start menu app
 }
 
-# ---- File location (right-click > Open file location) ----
+# ---- File location (right-click > Open location) ----
 
 # The real file a .lnk points to, if it exists (an MSI shortcut's "target" is only its icon, in Windows\Installer)
 # (Shell.Application, not WScript.Shell: WScript can't read a shortcut whose own path has non-ANSI characters)
@@ -336,10 +337,12 @@ function Get-EntryLocation($app) {
     }
 }
 
-# Opens Explorer on the entry: its folder with the file selected, or the folder itself
+# Opens Explorer on the entry: its folder with the file selected, or the folder itself.
+# A Steam game opens where its program is (searched only now: it takes a moment on big games).
 function Open-EntryLocation($app) {
     $p = Get-EntryLocation $app
     if (-not $p) { return }
+    if ($app.Kind -eq 'Steam') { $exe = Find-GameExe $p $app.Name; if ($exe) { $p = $exe } }
     if (Test-Path -LiteralPath $p -PathType Container) { Start-Process explorer.exe "`"$p`"" }
     else { Start-Process explorer.exe "/select,`"$p`"" }
 }

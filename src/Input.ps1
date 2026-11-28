@@ -24,7 +24,7 @@ function Save-TypedAlias($app) {
     Show-Flash ([char]0x2713 + " $alias $arrow $target")
 }
 
-# Right-click a suggestion > "Give this app an alias": puts "=AppName" in the bar, cursor at the start,
+# Right-click a suggestion > "Add alias": puts "=AppName" in the bar, cursor at the start,
 # so you just type the alias and press Enter
 function Start-AliasForSelection {
     $app = Get-SelectedEntry
@@ -127,17 +127,17 @@ $hk.add_HotKey({ Open-Bar })
 
 $darkMenu = New-Object DarkMenuRenderer
 function Set-DarkMenu($m) {
-    $m.Renderer = $darkMenu; $m.Font = New-Object Drawing.Font('Segoe UI', 10)
+    $m.Renderer = $darkMenu; $m.Font = New-Object Drawing.Font('Segoe UI', 9)
     $m.ShowImageMargin = $false; $m.ShowCheckMargin = $false
     foreach ($i in $m.Items) {
-        if ($i -is [Windows.Forms.ToolStripMenuItem]) { $i.Padding = New-Object Windows.Forms.Padding((px 6), (px 4), (px 12), (px 4)) }
+        if ($i -is [Windows.Forms.ToolStripMenuItem]) { $i.Padding = New-Object Windows.Forms.Padding((px 6), (px 3), (px 14), (px 3)) }
     }
 }
 
 # Right-click a suggestion
 $itemMenu = New-Object Windows.Forms.ContextMenuStrip
-[void]$itemMenu.Items.Add('Give this app an alias', $null, { Start-AliasForSelection })
-$miLocation = $itemMenu.Items.Add('Open file location', $null, { $app = Get-SelectedEntry; Reset-Bar; Open-EntryLocation $app })
+[void]$itemMenu.Items.Add('Add alias', $null, { Start-AliasForSelection })
+$miLocation = $itemMenu.Items.Add('Open location', $null, { $app = Get-SelectedEntry; Reset-Bar; Open-EntryLocation $app })
 # Shown only for entries with a real file behind them (not Settings pages, Control Panel, actions, Store apps)
 $itemMenu.Add_Opening({ $app = Get-SelectedEntry; $miLocation.Visible = [bool]$(if ($app) { Get-EntryLocation $app }) })
 Set-DarkMenu $itemMenu
