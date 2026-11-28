@@ -262,8 +262,8 @@ public class LauncherNative : NativeWindow {
 [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE size, int flags, out IntPtr phbm); }
 [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
-// External drives plugged in right now: removable drives (USB sticks, SD cards) and disks on an external bus
-// (USB, FireWire, SD, MMC), which Windows reports as fixed drives
+// The PC's drives, telling external ones apart: removable drives (USB sticks, SD cards) and disks on an
+// external bus (USB, FireWire, SD, MMC), which Windows reports as fixed drives
 public static class LauncherDrives {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
@@ -285,16 +285,17 @@ public static class LauncherDrives {
         } finally { CloseHandle(h); }
     }
 
-    // "E:\|Label" for each external drive that is ready
-    public static string[] External() {
+    // "E:\|Label|1" for each local drive that is ready (last field: 1 if external, else 0).
+    // Network drives are left out: asking a disconnected one whether it's ready can hang for seconds.
+    public static string[] List() {
         var res = new System.Collections.Generic.List<string>();
         foreach (var d in System.IO.DriveInfo.GetDrives()) {
             try {
                 if (d.DriveType != System.IO.DriveType.Removable && d.DriveType != System.IO.DriveType.Fixed) continue;
                 if (!d.IsReady) continue;
                 int bus = d.DriveType == System.IO.DriveType.Removable ? 7 : BusType(d.Name[0]);
-                if (d.DriveType == System.IO.DriveType.Removable || bus == 7 || bus == 4 || bus == 12 || bus == 13)   // USB, 1394, SD, MMC
-                    res.Add(d.Name + "|" + d.VolumeLabel);
+                bool external = d.DriveType == System.IO.DriveType.Removable || bus == 7 || bus == 4 || bus == 12 || bus == 13;   // USB, 1394, SD, MMC
+                res.Add(d.Name + "|" + d.VolumeLabel + "|" + (external ? "1" : "0"));
             } catch { }
         }
         return res.ToArray();

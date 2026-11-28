@@ -14,7 +14,8 @@ it runs on the PowerShell 5.1 that ships with Windows.
 
 - **Instant search** across every Start-menu app (classic and Microsoft Store), Control Panel items (Power Options, Indexing Options...), common Settings pages (Display, Wi-Fi, Add or remove programs...) and anything in the `shortcuts` folder, each non-app result tagged with its kind. It matches the start of the
   name, any word (a capital starts one too: `drive` > OneDrive), initials, or letters in order from the start of a word (`ntpd` > Notepad), and ignores accents. Ranking runs in C# (< 1 ms per keystroke).
-- **External drives**: type `ext` to list the USB drives, external disks and SD cards plugged in right now, and open one with Enter.
+- **Drives**: type `drive` (or `disk`) to list every drive, `ext` for only the USB drives, external disks and SD cards
+  plugged in right now, or a drive's name (`ssd`); Enter opens it.
 - **App icons** in the suggestions, and the selected app's icon in the box itself.
 - **Learns what you use**: frequently launched apps move to the top.
 - **Aliases**: type `ch=chrome` then Enter, and `ch` now launches Google Chrome. An alias can point to anything
@@ -84,7 +85,7 @@ If you quit the bar from its menu, it stays closed until the next reboot, or unt
 | Launch | **Enter** or click a suggestion |
 | Clear | **Ctrl+Space** (stay in the bar) or **Esc** (clear and go back to the previous window); Ctrl+Backspace deletes the last word |
 | Search your games | `steam ` (or `s `) or `gog ` then the name (`s dark souls`) |
-| Open an external drive | `ext`, then Enter (or pick one of the drives listed) |
+| Open a drive | `drive` lists them all, `ext` only the external ones; pick one, then Enter |
 | Shut down / restart / sign out / sleep | `shut`, `restart`, `sign` or `sleep`, Enter, then *Yes* (No is the default) |
 | Lock the PC | `lock`, then Enter |
 | Empty the Recycle Bin | `empty`, then Enter twice (asks first) |

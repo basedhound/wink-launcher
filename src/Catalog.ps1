@@ -54,17 +54,21 @@ function New-Entry($name, $id, $kind, $target = $null, $iconPath = $null, $shell
     [pscustomobject]@{ Name = $name; Id = $id; Kind = $kind; Target = $target; IconPath = $iconPath; Shell = $shell; Key = (ConvertTo-NameKey $name); Aliases = @(); Idx = 0 }
 }
 
-# ---- External drives ----
+# ---- Drives ----
 
-# Plugged external drives (USB, SD...), found by "ext" / "external drive" (hidden words of their key)
+# Every drive ("Windows (C:)"), found by its name or the hidden words of its key: "drive" / "drives" / "disk"
+# list them all, "ext" / "external" only the external ones plugged in (USB, SD...)
 function Get-DriveEntries {
     if (-not ('LauncherDrives' -as [type])) { return }   # tests without the native part
-    foreach ($d in [LauncherDrives]::External()) {
-        $root, $label = $d -split '\|', 2
+    foreach ($d in [LauncherDrives]::List()) {
+        $root, $label, $ext = $d -split '\|', 3
         $letter = $root.TrimEnd('\')
-        $name = if ($label) { "$label ($letter)" } else { "External drive ($letter)" }
+        $external = $ext -eq '1'
+        $name = if ($label) { "$label ($letter)" } elseif ($external) { "External drive ($letter)" } else { "Local Disk ($letter)" }
         $e = New-Entry $name "drive:$letter|$label" 'Drive' $root
-        $e.Key = ConvertTo-Key "$name external drive"
+        # Letter first and keys padded to one length: drives that match equally are listed C:, D:, E:...
+        # (ties are sorted by key length, then alphabetically)
+        $e.Key = (ConvertTo-Key "$letter $name drive drives disk$(if ($external) { ' external' })").PadRight(80)
         $e
     }
 }
