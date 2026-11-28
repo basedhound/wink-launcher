@@ -89,6 +89,7 @@ If you quit the bar from its menu, it stays closed until the next reboot, or unt
 | Manage aliases | `:alias`, or right-click the bar > *Aliases* |
 | Create an alias | `alias=app name`, then Enter, or right-click a suggestion > *Give this app an alias* |
 | Edit / delete an alias | in the alias manager: double-click (or **F2**) to edit, the cross (or **Delete**) to delete |
+| Open where an app really is | right-click a suggestion > *Open file location* (the program itself, not its shortcut; folder shortcuts open the folder, games their install folder) |
 | Open the shortcuts folder | right-click the bar > *Shortcuts* |
 | Move the bar left / right | right-click the bar > *Move to left* / *Move to right* |
 | Quit the bar | right-click the bar > *Quit* |
