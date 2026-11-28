@@ -320,16 +320,33 @@ function Get-AppLocation($app) {
     }
 }
 
+# A Microsoft Store app ("Family_hash!AppId"): its program, as named in its package's manifest
+# (about 0.4 s the first time: the package list is loaded on demand)
+function Get-StoreAppLocation($app) {
+    $family, $appId = $app.Id -split '!', 2
+    $pkg = Get-AppxPackage -Name ($family -replace '_[^_]+$', '') -ErrorAction SilentlyContinue |
+        Where-Object PackageFamilyName -eq $family | Select-Object -First 1
+    if (-not $pkg -or -not $pkg.InstallLocation) { return }
+    try {
+        [xml]$manifest = [IO.File]::ReadAllText((Join-Path $pkg.InstallLocation 'AppxManifest.xml'))
+        $exe = ($manifest.Package.Applications.Application | Where-Object Id -eq $appId | Select-Object -First 1).Executable
+        if ($exe) { $p = Join-Path $pkg.InstallLocation $exe; if (Test-Path -LiteralPath $p) { return $p } }
+    } catch { }
+    $pkg.InstallLocation
+}
+
+function Test-StoreApp($app) { $app.Kind -eq 'App' -and $app.Id -match '^[^\\]+_[a-z0-9]+![^\\]+$' }
+
 # A file of the shortcuts folder: a .lnk opens where its target is; a .url has no file behind it
 function Get-ShortcutLocation([string]$file) {
     if ($file -match '\.lnk$') { return Get-LnkTarget $file }
     if ($file -notmatch '\.url$') { $file }
 }
 
-# The file or folder an entry lives in, or nothing (Settings pages, Control Panel, actions, Store apps)
+# The file or folder an entry lives in, or nothing (Settings pages, Control Panel, actions, web links)
 function Get-EntryLocation($app) {
     switch ($app.Kind) {
-        'App'      { return Get-AppLocation $app }
+        'App'      { if (Test-StoreApp $app) { return Get-StoreAppLocation $app } else { return Get-AppLocation $app } }
         'Steam'    { return Get-SteamGameFolder ($app.Id -replace '^steam:') }
         'GOG'      { return $app.Target }
         'Shortcut' { return Get-ShortcutLocation $app.Target }

@@ -138,8 +138,12 @@ function Set-DarkMenu($m) {
 $itemMenu = New-Object Windows.Forms.ContextMenuStrip
 [void]$itemMenu.Items.Add('Add alias', $null, { Start-AliasForSelection })
 $miLocation = $itemMenu.Items.Add('Open location', $null, { $app = Get-SelectedEntry; Reset-Bar; Open-EntryLocation $app })
-# Shown only for entries with a real file behind them (not Settings pages, Control Panel, actions, Store apps)
-$itemMenu.Add_Opening({ $app = Get-SelectedEntry; $miLocation.Visible = [bool]$(if ($app) { Get-EntryLocation $app }) })
+# Shown only for entries with a real file behind them (not Settings pages, Control Panel, actions, web links).
+# Store apps always have one: their package isn't looked up until the click (it takes a moment)
+$itemMenu.Add_Opening({
+    $app = Get-SelectedEntry
+    $miLocation.Visible = [bool]$app -and ((Test-StoreApp $app) -or [bool](Get-EntryLocation $app))
+})
 Set-DarkMenu $itemMenu
 $list.ContextMenuStrip = $itemMenu
 
