@@ -21,7 +21,9 @@ public static class LauncherSearch {
         if (n == q) return 1000;
         if (n.StartsWith(q, StringComparison.Ordinal)) return 800;
         var words = n.Split(Sep, StringSplitOptions.RemoveEmptyEntries);
-        if (string.Concat(words).StartsWith(q, StringComparison.Ordinal)) return 700;   // "wifi" -> "Wi-Fi"
+        string joined = string.Concat(words);
+        if (joined == q) return 1000;                                                 // "onedrive" -> "One Drive" (OneDrive)
+        if (joined.StartsWith(q, StringComparison.Ordinal)) return 700;               // "wifi" -> "Wi-Fi"
         int word = WordStartScore(n, q);
         if (word > 0) return word;
         if (q.Length >= 2 && Initials(words).StartsWith(q, StringComparison.Ordinal)) return 450;   // "vsc" -> Visual Studio Code

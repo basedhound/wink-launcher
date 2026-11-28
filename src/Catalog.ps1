@@ -18,7 +18,7 @@ function ConvertTo-Key([string]$s) { [LauncherSearch]::Key($s) }
 
 # Result kinds (shown as a small grey tag next to non-app results) and their ranking offset:
 # on equal match quality, apps come first ("sl" + Enter opens Slack, not Sleep).
-$kindBonus = @{ 'App' = 0; 'Shortcut' = 0; 'Command' = 0; 'Action' = -50; 'Control Panel' = -50; 'Settings' = -50 }
+$kindBonus = @{ 'App' = 0; 'Shortcut' = 0; 'Command' = 0; 'Action' = -50; 'Control Panel' = -50; 'Settings' = -50; 'Drive' = -50 }
 
 $recycleBin   = '::{645FF040-5081-101B-9F08-00AA002F954E}'   # also its icon (full or empty)
 $cplIcon      = '::{26EE0668-A00A-44D7-9371-BEB064C98683}'
@@ -46,9 +46,37 @@ $settingsPages = [ordered]@{
     'Check for updates' = 'windowsupdate'; 'Reset this PC' = 'recovery'; 'Optional features' = 'optionalfeatures'
 }
 
+# A name's search key. A capital inside a word starts a new word: "drive" finds OneDrive, "shell" PowerShell.
+function ConvertTo-NameKey([string]$name) { ConvertTo-Key ($name -creplace '(?<=\p{Ll})(?=\p{Lu})', ' ') }
+
 # Idx: the entry's position in the search index (set by Set-SearchIndex)
 function New-Entry($name, $id, $kind, $target = $null, $iconPath = $null, $shell = $null) {
-    [pscustomobject]@{ Name = $name; Id = $id; Kind = $kind; Target = $target; IconPath = $iconPath; Shell = $shell; Key = (ConvertTo-Key $name); Aliases = @(); Idx = 0 }
+    [pscustomobject]@{ Name = $name; Id = $id; Kind = $kind; Target = $target; IconPath = $iconPath; Shell = $shell; Key = (ConvertTo-NameKey $name); Aliases = @(); Idx = 0 }
+}
+
+# ---- External drives ----
+
+# Plugged external drives (USB, SD...), found by "ext" / "external drive" (hidden words of their key)
+function Get-DriveEntries {
+    if (-not ('LauncherDrives' -as [type])) { return }   # tests without the native part
+    foreach ($d in [LauncherDrives]::External()) {
+        $root, $label = $d -split '\|', 2
+        $letter = $root.TrimEnd('\')
+        $name = if ($label) { "$label ($letter)" } else { "External drive ($letter)" }
+        $e = New-Entry $name "drive:$letter|$label" 'Drive' $root
+        $e.Key = ConvertTo-Key "$name external drive"
+        $e
+    }
+}
+
+# Changes when a drive is plugged in or removed
+function Get-DriveStamp { [IO.Directory]::GetLogicalDrives() -join '' }
+
+# Swaps the drive entries for the ones plugged now (the rest of the list is kept)
+function Update-DriveEntries {
+    $script:driveStamp = Get-DriveStamp
+    $script:baseApps = @($script:baseApps | Where-Object { $_.Kind -ne 'Drive' }) + @(Get-DriveEntries)
+    Update-Aliases
 }
 
 # Files in the shortcuts folder (subfolders included), except dot-files and dot-folders
@@ -108,7 +136,7 @@ function Get-ControlPanelEntries([hashtable]$taken) {
         $ns = (New-Object -ComObject Shell.Application).Namespace("shell:$cplIcon\0")
         if (-not $ns) { return }
         foreach ($it in $ns.Items()) {
-            $k = ConvertTo-Key $it.Name
+            $k = ConvertTo-NameKey $it.Name
             if (-not $it.Name -or $taken[$k]) { continue }
             $taken[$k] = $true
             New-Entry $it.Name $it.Path 'Control Panel' $null $it.Path $it
@@ -165,7 +193,8 @@ function Find-AliasTarget($entries, [string]$target) {
     $app = $entries | Where-Object { $_.Name -eq $target } | Select-Object -First 1
     if ($app -or $target -match '[\\/:.]') { return $app }
     $tk = ConvertTo-Key $target
-    $entries | Where-Object { $_.Kind -ne 'Command' -and $_.Key.StartsWith($tk, [StringComparison]::Ordinal) } |
+    $entries | Where-Object { $_.Kind -ne 'Command' -and ($_.Key.StartsWith($tk, [StringComparison]::Ordinal) -or
+                              $_.Key.Replace(' ', '').StartsWith($tk.Replace(' ', ''), [StringComparison]::Ordinal)) } |
         Sort-Object { $_.Name.Length } | Select-Object -First 1
 }
 
@@ -231,6 +260,8 @@ function Import-Apps {
     $entries.AddRange(@(Get-SettingsEntries $taken))
     $entries.AddRange(@(Get-ControlPanelEntries $taken))
     try { $entries.AddRange(@(Get-GameEntries)) } catch { Write-Log "Games not loaded: $($_.Exception.Message)" }
+    $entries.AddRange(@(Get-DriveEntries))
+    $script:driveStamp = Get-DriveStamp
     $script:baseApps = $entries.ToArray()   # everything but the aliases: kept for Update-Aliases
     Update-Aliases
     $script:shortcutStamp = Get-ShortcutStamp
@@ -254,9 +285,11 @@ function Set-SearchIndex($entries) {
     $script:hits = $hits; $script:bonus = $bonus; $script:groups = $groups
 }
 
-# On focus: catches alias.txt edited by hand (aliases re-read) or a changed shortcuts folder (full reload)
+# On focus: catches alias.txt edited by hand (aliases re-read), a changed shortcuts folder (full reload)
+# or a drive plugged in or removed (drives swapped)
 function Update-AppsIfStale {
     if ((Get-ShortcutStamp) -ne $script:shortcutStamp) { Import-Apps }
+    elseif ((Get-DriveStamp) -ne $script:driveStamp) { Update-DriveEntries }
     elseif ((Get-Item $aliasFile).LastWriteTime -ne $script:aliasStamp) { Update-Aliases }
 }
 

@@ -262,6 +262,45 @@ public class LauncherNative : NativeWindow {
 [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE size, int flags, out IntPtr phbm); }
 [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
+// External drives plugged in right now: removable drives (USB sticks, SD cards) and disks on an external bus
+// (USB, FireWire, SD, MMC), which Windows reports as fixed drives
+public static class LauncherDrives {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DeviceIoControl(IntPtr h, uint code, byte[] inBuf, int inSize, byte[] outBuf, int outSize, out int returned, IntPtr overlapped);
+    const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400;
+
+    // Bus type of a drive letter's disk (STORAGE_DEVICE_DESCRIPTOR.BusType), or -1
+    static int BusType(char letter) {
+        IntPtr h = CreateFile(@"\\.\" + letter + ":", 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);   // no access needed, share read/write, open existing
+        if (h == new IntPtr(-1)) return -1;
+        try {
+            var query = new byte[12];   // StorageDeviceProperty (0), PropertyStandardQuery (0)
+            var desc = new byte[1024];
+            int n;
+            if (!DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, query, query.Length, desc, desc.Length, out n, IntPtr.Zero) || n < 32) return -1;
+            return BitConverter.ToInt32(desc, 28);
+        } finally { CloseHandle(h); }
+    }
+
+    // "E:\|Label" for each external drive that is ready
+    public static string[] External() {
+        var res = new System.Collections.Generic.List<string>();
+        foreach (var d in System.IO.DriveInfo.GetDrives()) {
+            try {
+                if (d.DriveType != System.IO.DriveType.Removable && d.DriveType != System.IO.DriveType.Fixed) continue;
+                if (!d.IsReady) continue;
+                int bus = d.DriveType == System.IO.DriveType.Removable ? 7 : BusType(d.Name[0]);
+                if (d.DriveType == System.IO.DriveType.Removable || bus == 7 || bus == 4 || bus == 12 || bus == 13)   // USB, 1394, SD, MMC
+                    res.Add(d.Name + "|" + d.VolumeLabel);
+            } catch { }
+        }
+        return res.ToArray();
+    }
+}
+
 public static class LauncherIcon {
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     static extern void SHCreateItemFromParsingName(string path, IntPtr pbc, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv);
