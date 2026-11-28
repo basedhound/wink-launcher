@@ -296,6 +296,17 @@ function Start-Entry($app) {
     else { Start-Process explorer.exe "shell:AppsFolder\$($app.Id)" }                              # Start menu app
 }
 
+# Typed text that matches nothing is launched only if it can be: a URL, an existing file or folder, or a command.
+# Anything else (a typo) does nothing, rather than an error message.
+function Test-Launchable([string]$text) {
+    if (-not $text) { return $false }
+    if ($text -match '^[a-z][a-z0-9+.-]*:(//|[^\\])') { return $true }   # URL or protocol (https://, mailto:, ms-settings:)
+    $path = [Environment]::ExpandEnvironmentVariables($text)
+    if (Test-Path -LiteralPath $path -ErrorAction SilentlyContinue) { return $true }
+    $cmd = ($text -split '\s+', 2)[0]
+    [bool](Get-Command $cmd -CommandType Application -ErrorAction SilentlyContinue)
+}
+
 # Launches the entry (or, if $app is empty, the typed text: path, URL, command). Returns $true on success.
 function Invoke-Launch($app, [string]$text) {
     $text = $text.Trim()
@@ -307,7 +318,7 @@ function Invoke-Launch($app, [string]$text) {
             Add-LaunchCount $app
             return $true
         }
-        if ($text) { Start-Process $text; return $true }
+        if (Test-Launchable $text) { Start-Process $text; return $true }
     } catch {
         Write-Log "Launch failed: $(if ($app) { "$($app.Name) [$($app.Id)]" } else { $text }): $($_.Exception.Message)"
         [void][Windows.Forms.MessageBox]::Show("Couldn't launch: $what", 'Wink')
