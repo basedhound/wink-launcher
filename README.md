@@ -12,7 +12,7 @@ it runs on the PowerShell 5.1 that ships with Windows.
 
 ## Features
 
-- **Instant search** across every Start-menu app (classic and Microsoft Store), Control Panel items (Power Options, Indexing Options...), common Settings pages (Display, Wi-Fi, Add or remove programs...) and anything in the `shortcuts` folder, each non-app result tagged with its kind. It matches the start of the
+- **Instant search** across every Start-menu app (classic and Microsoft Store), Control Panel items (Power Options, Indexing Options...), common Settings pages (Display, Wi-Fi, Add or remove programs...) and anything in the `shortcuts` folder, each non-app result tagged with its kind (a shortcut by what it opens: *Web* or *Folder*). It matches the start of the
   name, any word (a capital starts one too: `drive` > OneDrive), initials, or letters in order from the start of a word (`ntpd` > Notepad), and ignores accents. Ranking runs in C# (< 1 ms per keystroke).
 - **Drives**: type `drive` (or `disk`) to list every drive, `ext` for only the USB drives, external disks and SD cards
   plugged in right now, or a drive's name (`ssd`); Enter opens it.

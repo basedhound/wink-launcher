@@ -51,7 +51,8 @@ function ConvertTo-NameKey([string]$name) { ConvertTo-Key ($name -creplace '(?<=
 
 # Idx: the entry's position in the search index (set by Set-SearchIndex)
 function New-Entry($name, $id, $kind, $target = $null, $iconPath = $null, $shell = $null) {
-    [pscustomobject]@{ Name = $name; Id = $id; Kind = $kind; Target = $target; IconPath = $iconPath; Shell = $shell; Key = (ConvertTo-NameKey $name); Aliases = @(); Idx = 0 }
+    # Tag: the kind shown on the right of the suggestion (a shortcut's says what it opens: Web, Folder)
+    [pscustomobject]@{ Name = $name; Id = $id; Kind = $kind; Tag = $kind; Target = $target; IconPath = $iconPath; Shell = $shell; Key = (ConvertTo-NameKey $name); Aliases = @(); Idx = 0 }
 }
 
 # ---- Drives ----
@@ -94,7 +95,28 @@ function Get-ShortcutFiles {
 function Get-ShortcutStamp { (Get-ShortcutFiles | ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)" }) -join ';' }
 
 # Personal shortcuts: name = file name without extension ("C411.lnk" -> "C411")
-function Get-ShortcutEntries { @(foreach ($f in Get-ShortcutFiles) { New-Entry $f.BaseName $f.FullName 'Shortcut' $f.FullName }) }
+# Tagged by what they open: "Web" (a .url, or a .lnk giving the browser a web address), "Folder", else "Shortcut"
+function Get-ShortcutEntries {
+    $sh = New-Object -ComObject Shell.Application
+    @(foreach ($f in Get-ShortcutFiles) {
+        $e = New-Entry $f.BaseName $f.FullName 'Shortcut' $f.FullName
+        $e.Tag = Get-ShortcutTag $f $sh
+        $e
+    })
+}
+
+function Get-ShortcutTag($f, $sh) {
+    if ($f.Extension -eq '.url') { return 'Web' }
+    if ($f.Extension -ne '.lnk') { return 'Shortcut' }
+    try {
+        $item = $sh.NameSpace($f.DirectoryName).ParseName($f.Name)
+        if (-not $item -or -not $item.IsLink) { return 'Shortcut' }
+        $link = $item.GetLink
+        if ($link.Arguments -match 'https?://|--app=') { return 'Web' }
+        if ($link.Path -and [IO.Directory]::Exists($link.Path)) { return 'Folder' }
+    } catch {}
+    'Shortcut'
+}
 
 function Get-StartMenuApps { Get-StartApps | Where-Object { $_.Name -and $_.AppID } | Sort-Object Name -Unique }
 

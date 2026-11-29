@@ -56,9 +56,10 @@ $tagFlags = [Windows.Forms.TextFormatFlags]'VerticalCenter, Right, SingleLine, N
 # Returns the x where the name must stop.
 function Write-KindTag($gr, $a, [Drawing.Rectangle]$row, [int]$right, [bool]$sel) {
     if (-not $a.Kind -or $a.Kind -eq 'App') { return $right }
-    $kw = [Windows.Forms.TextRenderer]::MeasureText($a.Kind, $tagFont).Width
+    $tag = if ($a.Tag) { $a.Tag } else { $a.Kind }   # a shortcut says what it opens (Web, Folder)
+    $kw = [Windows.Forms.TextRenderer]::MeasureText($tag, $tagFont).Width
     $r = New-Object Drawing.Rectangle(($right - $kw), $row.Y, $kw, $row.Height)
-    [Windows.Forms.TextRenderer]::DrawText($gr, $a.Kind, $tagFont, $r, $(if ($sel) { [Drawing.Color]::LightGray } else { [Drawing.Color]::Gray }), $tagFlags)
+    [Windows.Forms.TextRenderer]::DrawText($gr, $tag, $tagFont, $r, $(if ($sel) { [Drawing.Color]::LightGray } else { [Drawing.Color]::Gray }), $tagFlags)
     $right - $kw - (px 8)
 }
 
