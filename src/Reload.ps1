@@ -36,15 +36,16 @@ function Watch-Folder([string]$dir, [string]$filter, [scriptblock]$onEvent, [swi
 }
 
 # Start menu: Windows tells us when a shortcut is added or removed (any program's installer).
-# Windows' own app list can take a few more seconds to follow (mostly after an uninstall): looked at again
-# 15 seconds later, reloaded again only if it changed meanwhile.
+# Windows' own app list can take a while to follow (sometimes more than 15 seconds after an installer):
+# looked at again every 15 seconds for 2 minutes, reloaded again only if it changed meanwhile.
+$script:startMenuChecksLeft = 0
 $startMenuRecheck = New-Object Windows.Forms.Timer
 $startMenuRecheck.Interval = 15000
 $startMenuRecheck.Add_Tick({
-    $startMenuRecheck.Stop()
+    if (--$script:startMenuChecksLeft -le 0) { $startMenuRecheck.Stop() }
     Request-Reload 'Start menu changed' { (Get-StartMenuStamp) -ne $script:startStamp }
 })
-$onStartMenu = { Request-Reload 'Start menu changed'; $startMenuRecheck.Stop(); $startMenuRecheck.Start() }
+$onStartMenu = { Request-Reload 'Start menu changed'; $script:startMenuChecksLeft = 8; $startMenuRecheck.Stop(); $startMenuRecheck.Start() }
 $script:watchers = @(foreach ($d in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')) {
     Watch-Folder $d '*.*' $onStartMenu -Recurse
 })
