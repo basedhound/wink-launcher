@@ -130,7 +130,7 @@ On the left, the Start button is always hidden (the bar takes its place). It com
 | `tests/` | `Search.Tests.ps1` (search engine unit tests) and `Snapshot.ps1` (prints what the bar finds on this PC, to compare before / after a change) |
 | `Install.ps1` | registers the scheduled task and starts the bar |
 | `Start Bar.bat` | reopens the bar (double-click), even after *Quit*, and repairs the task if the folder was moved |
-| `shortcuts/` | your own shortcuts and files, searchable by file name (subfolders too: `Browser` and `Local` are there to sort them), and `shortcuts/.icons` for their icons (the folders ship empty: their content stays personal) |
+| `shortcuts/` | your own shortcuts and files, searchable by file name (subfolders too: `Web` for links and web apps, `Folders` for folder shortcuts), and `shortcuts/.icons` for their icons (the folders ship empty: their content stays personal) |
 | `alias.txt` | your aliases, created on first run (not versioned) |
 | `docs/` | the screenshots of this page |
 

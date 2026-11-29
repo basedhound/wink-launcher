@@ -7,7 +7,7 @@ alias.txt
 shortcuts/**
 !shortcuts/.icons/
 !shortcuts/.icons/.gitkeep
-!shortcuts/Browser/
-!shortcuts/Browser/.gitkeep
-!shortcuts/Local/
-!shortcuts/Local/.gitkeep
+!shortcuts/Web/
+!shortcuts/Web/.gitkeep
+!shortcuts/Folders/
+!shortcuts/Folders/.gitkeep
