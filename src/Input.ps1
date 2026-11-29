@@ -97,6 +97,16 @@ $list.Add_MouseUp({
     $i = $list.IndexFromPoint($_.Location)
     if ($i -ge 0) { $list.SelectedIndex = $i; Start-Choice }
 })
+# Hover: the row under the mouse gets selected, like with Up / Down (Enter then launches it). Only a real move
+# counts: the list appearing or scrolling under a still mouse keeps the keyboard's selection.
+$script:hoverAt = $null
+$list.Add_MouseMove({
+    $p = [Windows.Forms.Control]::MousePosition
+    if ($p -eq $script:hoverAt) { return }
+    $script:hoverAt = $p
+    $i = $list.IndexFromPoint($_.Location)
+    if ($i -ge 0 -and $i -ne $list.SelectedIndex) { $list.SelectedIndex = $i }
+})
 # Right button: select the row under the mouse (its menu then acts on it)
 $list.Add_MouseDown({ if ($_.Button -eq 'Right') { $i = $list.IndexFromPoint($_.Location); if ($i -ge 0) { $list.SelectedIndex = $i } } })
 

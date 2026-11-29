@@ -155,6 +155,7 @@ function Set-ListItems {
     }
     if ($list.Items.Count) { $list.SelectedIndex = 0 }
     $list.EndUpdate()
+    $script:hoverAt = [Windows.Forms.Control]::MousePosition   # new results: the top one stays selected until the mouse moves
 }
 
 # At most $visibleRows rows (beyond that the list scrolls); below the bar when the taskbar is at the top, above otherwise
