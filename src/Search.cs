@@ -46,15 +46,31 @@ public static class LauncherSearch {
         return ini.ToString();
     }
 
-    // Letters in order, starting at the beginning of a word: "ntpd" -> Notepad,
-    // but not "sarv" -> windowS AdministRatiVe Tools (letters picked from anywhere in a long name)
+    // Letters in order, starting at the beginning of a word: "ntpd" -> Notepad. The letters stay in that word,
+    // or go on in the very next word from its first letter ("vscode" -> Visual Studio Code), never picked
+    // from anywhere in a long name ("faaa" -> nothing, not FAx And scAn).
     static bool LettersInOrder(string n, string q) {
-        for (int p = 0; p < n.Length; p++) {
-            if (n[p] != q[0] || (p > 0 && Array.IndexOf(Sep, n[p - 1]) < 0)) continue;
-            int i = 0;
-            for (int k = p; k < n.Length && i < q.Length; k++) if (n[k] == q[i]) i++;
-            if (i == q.Length) return true;
-        }
+        var dead = new HashSet<int>();   // (position, letters matched) already known to fail
+        for (int p = 0; p < n.Length; p++)
+            if (n[p] == q[0] && (p == 0 || IsSep(n[p - 1])) && InOrderFrom(n, q, p + 1, 1, dead)) return true;
+        return false;
+    }
+
+    static bool IsSep(char c) { return Array.IndexOf(Sep, c) >= 0; }
+
+    // q[i..] matched from position k of n (inside a word)
+    static bool InOrderFrom(string n, string q, int k, int i, HashSet<int> dead) {
+        if (i == q.Length) return true;
+        int state = k * 64 + Math.Min(i, 63);
+        if (dead.Contains(state)) return false;
+        int end = k;
+        while (end < n.Length && !IsSep(n[end])) end++;
+        for (int j = k; j < end; j++)                                     // a later letter of this word
+            if (n[j] == q[i] && InOrderFrom(n, q, j + 1, i + 1, dead)) return true;
+        int next = end;
+        while (next < n.Length && IsSep(n[next])) next++;
+        if (next < n.Length && n[next] == q[i] && InOrderFrom(n, q, next + 1, i + 1, dead)) return true;   // the next word's first letter
+        dead.Add(state);
         return false;
     }
 

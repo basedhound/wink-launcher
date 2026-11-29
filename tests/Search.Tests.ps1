@@ -16,7 +16,7 @@ $entries = @(
     @('Wi-Fi', '', 0, -50, ''), @('Display', '', 0, -50, ''), @('Windows Administrative Tools', '', 0, 0, ''),
     @('Calculator', 'calc|c', 0, 0, ''), @('Calibre', '', 5, 0, ''), @("Cr$([char]0xE8)me Studio", '', 0, 0, ''),
     @('ELDEN RING', '', 0, 0, 'steam'), @('DARK SOULS III', 'ds', 0, 0, 'steam'), @('Dark Souls Remastered', '', 0, 0, 'steam'),
-    @('Stranger Things 3', '', 0, 0, 'gog')
+    @('Stranger Things 3', '', 0, 0, 'gog'), @('Windows Fax and Scan', '', 0, 0, '')
 )
 $keys    = [string[]]@($entries | ForEach-Object { [LauncherSearch]::Key($_[0]) })
 $aliases = [string[]]@($entries | ForEach-Object { $_[1] })
@@ -36,6 +36,8 @@ Assert-Equal 'Visual Studio Code' (Find 'vsc' 1) 'initials'
 Assert-Equal 'Wi-Fi' (Find 'wifi' 1) 'ignores separators'
 Assert-Equal 'YouTube Playlist, VLC media player' (Find 'pla' 2) 'earlier word ranks first'
 Assert-Equal '' (Find 'sarv') 'letters scattered across a long name do not match'
+Assert-Equal '' (Find 'faaa') 'letters in order do not jump over words'
+Assert-Equal 'Visual Studio Code' (Find 'vscode' 1) 'letters in order go on at the next word''s first letter'
 Assert-Equal "Cr$([char]0xE8)me Studio" (Find 'creme' 1) 'accents ignored'
 
 'Ranking'
