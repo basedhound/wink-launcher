@@ -2,8 +2,12 @@
 alias.txt
 *.bak
 
-# Personal shortcuts and their icons: only the empty folders are versioned
-# (via shortcuts/.icons/.gitkeep, out of sight inside the .icons folder)
+# Personal shortcuts and their icons: only the empty template folders are versioned
+# (a .gitkeep in each, which the search ignores like every dot-file)
 shortcuts/**
 !shortcuts/.icons/
 !shortcuts/.icons/.gitkeep
+!shortcuts/Browser/
+!shortcuts/Browser/.gitkeep
+!shortcuts/Local/
+!shortcuts/Local/.gitkeep
