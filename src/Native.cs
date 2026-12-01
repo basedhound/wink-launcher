@@ -149,10 +149,21 @@ public class LauncherNative : NativeWindow {
     // Brings the window to the front, even when another app has the keyboard
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool f);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    public static string FrontRetry;   // set when the first try was refused ("alt" if the Alt trick was needed, "failed" if even that didn't work)
     public static void Front(IntPtr h) {
+        FrontRetry = null;
+        if (GetForegroundWindow() == h) return;
         uint pid, ft = GetWindowThreadProcessId(GetForegroundWindow(), out pid), me = GetCurrentThreadId();
-        if (ft != 0 && ft != me) { AttachThreadInput(me, ft, true); SetForegroundWindow(h); AttachThreadInput(me, ft, false); }
+        if (ft != 0 && ft != me) { AttachThreadInput(me, ft, true); SetForegroundWindow(h); BringWindowToTop(h); AttachThreadInput(me, ft, false); }
         else SetForegroundWindow(h);
+        if (GetForegroundWindow() == h) return;
+        // Refused (Windows' foreground lock): the caret would show in the bar while the keys still go to the
+        // other window. An Alt press lifts the lock; its release then reaches the bar, where it does nothing.
+        keybd_event(0x12, 0, 0, UIntPtr.Zero);
+        SetForegroundWindow(h);
+        keybd_event(0x12, 0, 2, UIntPtr.Zero);
+        FrontRetry = GetForegroundWindow() == h ? "alt" : "failed";
     }
     // Last window used outside the bar (to give the keyboard back on Esc)
     public static IntPtr OtherForeground() {

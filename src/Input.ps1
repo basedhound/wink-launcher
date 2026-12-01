@@ -128,6 +128,7 @@ function Open-Bar {
     $f = [LauncherNative]::OtherForeground(); if ($f -ne [IntPtr]::Zero) { $script:prevWin = $f }
     Show-BarAgain
     [LauncherNative]::Front($bar.Handle)
+    if ([LauncherNative]::FrontRetry) { Write-Log "Keyboard focus refused by Windows, retry: $([LauncherNative]::FrontRetry)" }
     $bar.Activate(); $box.Focus(); $box.SelectAll()
 }
 $hk = New-Object LauncherNative
