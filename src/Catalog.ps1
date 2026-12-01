@@ -112,10 +112,24 @@ function Get-ShortcutTag($f, $sh) {
         $item = $sh.NameSpace($f.DirectoryName).ParseName($f.Name)
         if (-not $item -or -not $item.IsLink) { return 'Shortcut' }
         $link = $item.GetLink
+        Repair-ShortcutIcon $f $link
         if ($link.Arguments -match 'https?://|--app=') { return 'Web' }
         if ($link.Path -and [IO.Directory]::Exists($link.Path)) { return 'Folder' }
     } catch {}
     'Shortcut'
+}
+
+# A shortcut whose icon is in shortcuts\.icons keeps pointing to the old place when the bar's folder is moved:
+# repointed to the same icon here
+function Repair-ShortcutIcon($f, $link) {
+    $p = ''
+    $i = $link.GetIconLocation([ref]$p)
+    if (-not $p -or $p -notmatch '\\shortcuts\\\.icons\\([^\\]+)$' -or [IO.File]::Exists($p)) { return }
+    $here = Join-Path $shortcutDir ".icons\$($Matches[1])"
+    if (-not [IO.File]::Exists($here)) { return }
+    $link.SetIconLocation($here, $i)
+    $link.Save()
+    Write-Log "Icon of $($f.Name) moved to $here"
 }
 
 function Get-StartMenuApps { Get-StartApps | Where-Object { $_.Name -and $_.AppID } | Sort-Object Name -Unique }
