@@ -18,7 +18,7 @@ function ConvertTo-Key([string]$s) { [LauncherSearch]::Key($s) }
 
 # Result kinds (shown as a small grey tag next to non-app results) and their ranking offset:
 # on equal match quality, apps come first ("sl" + Enter opens Slack, not Sleep).
-$kindBonus = @{ 'App' = 0; 'Shortcut' = 0; 'Command' = 0; 'Action' = -50; 'Control Panel' = -50; 'Settings' = -50; 'Drive' = -50 }
+$kindBonus = @{ 'App' = 0; 'Shortcut' = 0; 'Command' = 0; 'Action' = -50; 'Control Panel' = -50; 'Settings' = -50; 'Drive' = -50; 'Device' = 0 }
 
 $recycleBin   = '::{645FF040-5081-101B-9F08-00AA002F954E}'   # also its icon (full or empty)
 $cplIcon      = '::{26EE0668-A00A-44D7-9371-BEB064C98683}'
@@ -74,13 +74,38 @@ function Get-DriveEntries {
     }
 }
 
+# Phones, cameras and other devices plugged in without a drive letter (they only show up under This PC):
+# found by their name or "phone" / "device" / "mobile", opened in Explorer. Reading This PC takes ~80 ms,
+# so it's only read again after Windows reports a device change (see Update-AppsIfStale).
+function Get-DeviceEntries {
+    $script:deviceScanAt = [DateTime]::UtcNow.Ticks
+    try {
+        @(foreach ($i in (New-Object -ComObject Shell.Application).NameSpace(17).Items()) {
+            if ($i.Path -notlike '::*') { continue }   # drives and user folders have real paths
+            $e = New-Entry $i.Name "device:$($i.Name)" 'Device' $i.Path $i.Path
+            $e.Tag = if ($i.Type -match 'phone') { 'Phone' } else { 'Device' }
+            # "phone" first: it's the plugged-in phone that "phone" finds, before Control Panel's "Phone and Modem"
+            $e.Key = ConvertTo-Key "phone $(ConvertTo-NameKey $i.Name) phones device devices mobile"
+            $e
+        })
+    } catch { Write-Log "Devices not read: $($_.Exception.Message)" }
+}
+
 # Changes when a drive is plugged in or removed
 function Get-DriveStamp { [IO.Directory]::GetLogicalDrives() -join '' }
 
-# Swaps the drive entries for the ones plugged now (the rest of the list is kept)
+# A device was plugged in or removed since the last read of This PC, or less than 20 s ago
+# (a phone can take a few seconds to show up after Windows reports it)
+function Test-DeviceChange {
+    if (-not ('LauncherNative' -as [type])) { return $false }
+    $at = [LauncherNative]::DeviceChangeAt
+    $at -gt $script:deviceScanAt -or ($at -and [DateTime]::UtcNow.Ticks - $at -lt 20 * 10000000)
+}
+
+# Swaps the drive and device entries for the ones plugged now (the rest of the list is kept)
 function Update-DriveEntries {
     $script:driveStamp = Get-DriveStamp
-    $script:baseApps = @($script:baseApps | Where-Object { $_.Kind -ne 'Drive' }) + @(Get-DriveEntries)
+    $script:baseApps = @($script:baseApps | Where-Object { $_.Kind -ne 'Drive' -and $_.Kind -ne 'Device' }) + @(Get-DriveEntries) + @(Get-DeviceEntries)
     Update-Aliases
 }
 
@@ -301,6 +326,7 @@ function Import-Apps {
     $entries.AddRange(@(Get-ControlPanelEntries $taken))
     try { $entries.AddRange(@(Get-GameEntries)) } catch { Write-Log "Games not loaded: $($_.Exception.Message)" }
     $entries.AddRange(@(Get-DriveEntries))
+    $entries.AddRange(@(Get-DeviceEntries))
     $script:driveStamp = Get-DriveStamp
     $script:baseApps = $entries.ToArray()   # everything but the aliases: kept for Update-Aliases
     Update-Aliases
@@ -326,10 +352,10 @@ function Set-SearchIndex($entries) {
 }
 
 # On focus: catches alias.txt edited by hand (aliases re-read), a changed shortcuts folder (full reload)
-# or a drive plugged in or removed (drives swapped)
+# or a drive or phone plugged in or removed (drives and devices swapped)
 function Update-AppsIfStale {
     if ((Get-ShortcutStamp) -ne $script:shortcutStamp) { Import-Apps }
-    elseif ((Get-DriveStamp) -ne $script:driveStamp) { Update-DriveEntries }
+    elseif ((Get-DriveStamp) -ne $script:driveStamp -or (Test-DeviceChange)) { Update-DriveEntries }
     elseif ((Get-Item $aliasFile).LastWriteTime -ne $script:aliasStamp) { Update-Aliases }
 }
 
@@ -365,6 +391,7 @@ function Start-Entry($app) {
     if ($app.Shell) { $app.Shell.InvokeVerb() }                                                    # Control Panel item
     elseif ($app.Kind -eq 'Settings') { [void][Diagnostics.Process]::Start($app.Target) }          # ms-settings: page
     elseif ($app.Kind -eq 'Action') { & $actions[$app.Id].Run }                                    # built-in action
+    elseif ($app.Kind -eq 'Device') { Start-Process explorer.exe "`"$($app.Target)`"" }            # phone (This PC path)
     elseif ($app.Kind -eq 'GOG') { Start-Process $app.Target -WorkingDirectory (Split-Path $app.Target) }   # games expect their own folder
     elseif ($app.Target) { Start-Process $app.Target }
     else { Start-Process explorer.exe "shell:AppsFolder\$($app.Id)" }                              # Start menu app

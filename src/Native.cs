@@ -97,9 +97,11 @@ public class LauncherNative : NativeWindow {
     // Low-level keyboard hook on its own thread (typing never lags, even when the bar is busy).
     // Win+E, Win+D... keep working: we only react when the Windows key is released with no other key in between.
     public event EventHandler HotKey;
+    public static long DeviceChangeAt;   // when Windows last reported a device plugged in or removed (UTC ticks)
     public LauncherNative() { CreateHandle(new CreateParams()); }
     protected override void WndProc(ref Message m) {
         if (m.Msg == 0x8001 && HotKey != null) HotKey(this, EventArgs.Empty);   // Windows key tapped (WM_APP+1, posted by the hook)
+        if (m.Msg == 0x0219) DeviceChangeAt = DateTime.UtcNow.Ticks;            // WM_DEVICECHANGE: something plugged in or removed (a phone...)
         base.WndProc(ref m);
     }
     delegate IntPtr LLProc(int n, IntPtr w, IntPtr l);
