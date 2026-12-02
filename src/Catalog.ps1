@@ -123,11 +123,67 @@ function Get-ShortcutStamp { (Get-ShortcutFiles | ForEach-Object { "$($_.FullNam
 # Tagged by what they open: "Web" (a .url, or a .lnk giving the browser a web address), "Folder", else "Shortcut"
 function Get-ShortcutEntries {
     $sh = New-Object -ComObject Shell.Application
-    @(foreach ($f in Get-ShortcutFiles) {
+    $noIcon = New-Object Collections.ArrayList
+    $entries = @(foreach ($f in Get-ShortcutFiles) {
         $e = New-Entry $f.BaseName $f.FullName 'Shortcut' $f.FullName
         $e.Tag = Get-ShortcutTag $f $sh
+        if ($e.Tag -eq 'Web') {
+            $ico = Get-ShortcutIconFile $f $sh
+            if ($f.Extension -eq '.url') { $ico = Repair-UrlIcon $f $ico }
+            if ($ico -and [IO.File]::Exists($ico)) { $e.IconPath = "$ico,0" }   # read from the .ico itself (no stale shell icon)
+            elseif (-not $ico) { [void]$noIcon.Add($f.FullName) }
+            # An icon given since the last load replaces the one already shown
+            if ($script:icons -and $script:shortcutIcons[$e.Id] -ne $e.IconPath) { $script:icons.Remove($e.Id) }
+            $script:shortcutIcons[$e.Id] = $e.IconPath
+        }
         $e
     })
+    Start-SiteIconFetch $noIcon
+    $entries
+}
+
+$script:shortcutIcons = @{}    # web shortcut -> its icon, to notice a new one
+$script:siteIconTried = @{}    # web shortcuts already sent to Favicons.ps1 (once per run, even if it found nothing)
+
+# The icon file a web shortcut points to (IconFile= in a .url, the icon location of a .lnk), if any
+function Get-ShortcutIconFile($f, $sh) {
+    try {
+        if ($f.Extension -eq '.url') {
+            $l = [IO.File]::ReadAllLines($f.FullName, [Text.Encoding]::Default) -match '^IconFile=' | Select-Object -First 1
+            if ($l) { return $l.Substring(9).Trim() }
+        } elseif ($f.Extension -eq '.lnk') {
+            $p = ''; [void]$sh.NameSpace($f.DirectoryName).ParseName($f.Name).GetLink.GetIconLocation([ref]$p)
+            if ($p) { return [Environment]::ExpandEnvironmentVariables($p) }
+        }
+    } catch {}
+}
+
+# Like Repair-ShortcutIcon, for a .url: its IconFile in shortcuts\.icons repointed after the folder moved
+function Repair-UrlIcon($f, $ico) {
+    if (-not $ico -or [IO.File]::Exists($ico) -or $ico -notmatch '\\shortcuts\\\.icons\\([^\\]+)$') { return $ico }
+    $here = Join-Path $shortcutDir ".icons\$($Matches[1])"
+    if (-not [IO.File]::Exists($here)) { return $ico }
+    try {
+        $lines = [IO.File]::ReadAllLines($f.FullName, [Text.Encoding]::Default) -replace '^IconFile=.*', "IconFile=$here"
+        [IO.File]::WriteAllLines($f.FullName, [string[]]$lines, [Text.Encoding]::Default)
+        Write-Log "Icon of $($f.Name) moved to $here"
+    } catch {}
+    $here
+}
+
+# Web shortcuts without an icon get their site's icon from Favicons.ps1, in its own hidden process
+# (the network is never waited on here); the shortcuts it edits are reloaded like any changed shortcut
+function Start-SiteIconFetch($files) {
+    $files = @($files | Where-Object { -not $script:siteIconTried[$_] })
+    if (-not $files.Count) { return }
+    foreach ($f in $files) { $script:siteIconTried[$f] = $true }
+    try {
+        $si = New-Object Diagnostics.ProcessStartInfo 'powershell.exe'
+        $si.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'Favicons.ps1')`" " + (($files | ForEach-Object { "`"$_`"" }) -join ' ')
+        $si.UseShellExecute = $false; $si.CreateNoWindow = $true
+        [void][Diagnostics.Process]::Start($si)
+        Write-Log "Looking for the site icon of $($files.Count) web shortcut(s)"
+    } catch { Write-Log "Site icons not fetched: $($_.Exception.Message)" }
 }
 
 function Get-ShortcutTag($f, $sh) {
